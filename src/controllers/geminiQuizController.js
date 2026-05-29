@@ -215,11 +215,16 @@
  */
 
 // controllers/quizController.js
+import cache from "../utils/cache.js";
 import { fetchTutorialById } from "../services/tutorialService.js";
 import { generateQuizFromContent } from "../services/geminiService.js";
 
+// ===============================
+// GENERATE QUIZ + CACHING
+// ===============================
 export const generateQuiz = async (req, res, next) => {
   try {
+    const userId = req.user.id; // Harus dari auth middleware
     const { tutorialId } = req.body;
 
     if (!tutorialId) {
@@ -229,9 +234,19 @@ export const generateQuiz = async (req, res, next) => {
       });
     }
 
-    // Fetch tutorial from external API or local JSON
-    const tutorial = await fetchTutorialById(tutorialId);
+    // Cek cache
+    const cachedQuiz = cache.get(`quiz_${userId}_${tutorialId}`);
+    if (cachedQuiz) {
+      return res.status(200).json({
+        success: true,
+        message: "Quiz loaded from cache",
+        fromCache: true,
+        ...cachedQuiz,
+      });
+    }
 
+    // Ambil tutorial
+    const tutorial = await fetchTutorialById(tutorialId);
     const content = tutorial?.content || "";
 
     if (!content.trim()) {
@@ -241,13 +256,12 @@ export const generateQuiz = async (req, res, next) => {
       });
     }
 
-    // Title resolver
     const extractedTitle =
       content.match(/<h2[^>]*>(.*?)<\/h2>/i)?.[1]?.trim() ||
       tutorial.title ||
       `Tutorial ${tutorialId}`;
 
-    // Generate quiz using Gemini
+    // Generate quiz
     const quiz = await generateQuizFromContent(content, 5);
 
     if (!Array.isArray(quiz) || quiz.length === 0) {
@@ -257,9 +271,7 @@ export const generateQuiz = async (req, res, next) => {
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      message: "Quiz generated successfully.",
+    const responseData = {
       tutorial: {
         id: tutorialId,
         title: extractedTitle,
@@ -272,11 +284,59 @@ export const generateQuiz = async (req, res, next) => {
           .length,
       },
       quiz,
+    };
+
+    // Simpan ke cache
+    cache.set(`quiz_${userId}_${tutorialId}`, responseData);
+
+    return res.status(200).json({
+      success: true,
+      message: "Quiz generated successfully",
+      fromCache: false,
+      ...responseData,
     });
   } catch (err) {
     console.error("❌ Error in generateQuiz:", err.message);
     next(err);
   }
+};
+
+// ===============================
+// RESUME QUIZ
+// ===============================
+export const resumeQuiz = (req, res) => {
+  const userId = req.user.id;
+  const { tutorialId } = req.query;
+
+  const data = cache.get(`quiz_${userId}_${tutorialId}`);
+
+  if (!data) {
+    return res.status(404).json({
+      success: false,
+      message: "No existing quiz found",
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Quiz resumed successfully",
+    ...data,
+  });
+};
+
+// ===============================
+// FINISH QUIZ
+// ===============================
+export const finishQuiz = (req, res) => {
+  const userId = req.user.id;
+  const { tutorialId } = req.body;
+
+  cache.del(`quiz_${userId}_${tutorialId}`);
+
+  return res.status(200).json({
+    success: true,
+    message: "Quiz finished and deleted",
+  });
 };
 
 // import fs from "fs";

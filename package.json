@@ -17,7 +17,11 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
-    "helmet": "^7.2.0"
+    "helmet": "^7.2.0",
+    "jsonwebtoken": "^9.0.2",
+    "node-cache": "^5.1.2",
+    "swagger": "^0.7.5",
+    "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -26,3 +30,5 @@
     "nodemon": "^3.1.10"
   }
 }
+EI490DFOKVCKMJXK,LZdweAQE0O0o()
+c)g3EIDFZ
